@@ -1,0 +1,199 @@
+openapi: 3.0.3
+info:
+  title: Simulated Inventory API
+  version: 1.0.0
+  description: >
+    API contract for the Swynex Backend Development Internship (Task 01: Specify endpoints).
+    Uses synthetic practice data from practice-data.csv.
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+paths:
+  /items:
+    get:
+      summary: List inventory items
+      parameters:
+        - name: role
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Role"
+        - name: low_stock
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of inventory items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/InventoryItem"
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      summary: Create a new inventory item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryItemInput"
+      responses:
+        "201":
+          description: Item created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryItem"
+        "400":
+          description: Empty body, malformed JSON, or missing required fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Duplicate SKU conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Field constraint violation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /items/{sku}:
+    get:
+      summary: Get an inventory item by SKU
+      parameters:
+        - name: sku
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Inventory item found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryItem"
+        "404":
+          description: Item not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Partially update an inventory item
+      parameters:
+        - name: sku
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryItemPatch"
+      responses:
+        "200":
+          description: Inventory item updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryItem"
+        "400":
+          description: Empty body, malformed JSON, or immutable field update
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Item not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Field constraint violation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    Role:
+      type: string
+      enum: [owner, requester, agent]
+    InventoryItemInput:
+      type: object
+      required: [sku, name, quantity, reorder_level, role]
+      properties:
+        sku:
+          type: string
+          minLength: 1
+          example: SKU-101
+        name:
+          type: string
+          minLength: 1
+          example: Sample Synthetic Item
+        quantity:
+          type: integer
+          minimum: 0
+          example: 15
+        reorder_level:
+          type: integer
+          minimum: 0
+          example: 5
+        role:
+          $ref: "#/components/schemas/Role"
+    InventoryItemPatch:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+        quantity:
+          type: integer
+          minimum: 0
+        reorder_level:
+          type: integer
+          minimum: 0
+        role:
+          $ref: "#/components/schemas/Role"
+    InventoryItem:
+      allOf:
+        - $ref: "#/components/schemas/InventoryItemInput"
+        - type: object
+          properties:
+            needs_reorder:
+              type: boolean
+              example: false
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        details:
+          type: array
+          items:
+            type: string
